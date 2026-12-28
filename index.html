@@ -1,0 +1,99 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CLIPFORGE</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#000;color:#ddd;font:14px Barlow,system-ui,sans-serif}
+header,section,aside{background:#141416;border:1px solid #2a2a2e;padding:12px}
+header{display:flex;gap:12px;align-items:center;flex-wrap:wrap}h1{font-size:18px;margin:0 12px 0 0;letter-spacing:.12em}
+main{display:grid;grid-template-columns:260px 1fr 300px;gap:6px;padding:6px}@media(max-width:900px){main{grid-template-columns:1fr}}
+h2{font-size:14px;margin:14px 0 6px}button,input,select{font:inherit;background:#1e1e21;color:#eee;border:1px solid #38383e;border-radius:3px;padding:5px 9px}
+button{cursor:pointer}button:disabled{opacity:.4}.on{border-color:#e8a530;color:#e8a530}
+label{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:5px 0}label input{width:150px}
+canvas{display:block;margin:8px auto;height:62vh;aspect-ratio:9/16;background:#000;border:1px solid #2a2a2e}
+#drop{border:1px dashed #555;padding:16px;text-align:center}.row{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+#lib img{width:56px;height:56px;object-fit:cover;cursor:pointer;border:1px solid #333}
+</style></head><body>
+<header><h1>CLIPFORGE</h1><select id="count"><option>1</option><option>2</option><option>3</option><option selected>5</option><option>10</option></select> clips of
+<input id="len" type="number" value="12" min="10" max="19" style="width:65px"> seconds <button id="go" disabled>Find moments</button><button id="zip" disabled>Download all (ZIP)</button><span id="msg">Upload gameplay to start.</span></header>
+<main><aside><div id="drop">Drop MP4, MOV or WebM here<br><input type="file" id="file" accept="video/mp4,video/quicktime,video/webm"></div><p id="info"></p>
+<h2>Reaction images</h2><input type="file" id="imgs" accept="image/png,image/jpeg,image/webp" multiple><div class="row" id="lib"></div><small>Select a clip, then click an image to add it at the playhead.</small></aside>
+<section><div class="row" id="tabs"></div><canvas id="cv" width="1080" height="1920"></canvas>
+<div class="row"><button id="play">Play</button><input type="range" id="head" min="0" step="0.01" value="0" style="flex:1"><span id="time">0.0s</span></div></section>
+<aside><div class="row"><button id="undo">Undo</button><button id="redo">Redo</button></div><div id="ed">No clip selected.</div></aside></main>
+<script>
+const $=id=>document.getElementById(id),cv=$('cv'),g=cv.getContext('2d'),v=document.createElement('video');v.playsInline=true;v.preload='auto';
+let file,audio,clips=[],cur=0,lib=[],ac,nodes=[],busy=false;
+const say=t=>$('msg').textContent=t,C=()=>clips[cur],wait=ms=>new Promise(r=>setTimeout(r,ms));
+const once=(el,ev)=>new Promise((r,j)=>{el.addEventListener(ev,r,{once:true});el.addEventListener('error',()=>j(Error('The browser cannot read this video.')),{once:true})});
+async function seek(el,t){if(Math.abs(el.currentTime-t)<1e-4&&el.readyState>1)return;const p=once(el,'seeked');el.currentTime=t;await p}
+async function load(f){if(busy||!f)return;try{stop();busy=true;say('Loading video…');file=f;audio=null;clips=[];tabs();ui();
+ const p=once(v,'loadeddata');v.src=URL.createObjectURL(f);await p;
+ if(!isFinite(v.duration)){await seek(v,1e9);await seek(v,0)}
+ $('info').textContent=`${f.name}: ${v.duration.toFixed(1)}s, ${v.videoWidth}×${v.videoHeight}`;
+ if(f.size<1.5e9)try{ac=ac||new AudioContext({sampleRate:48000});audio=await ac.decodeAudioData(await f.arrayBuffer())}catch(e){}
+ $('go').disabled=false;say(audio?'Ready.':'Ready. Game audio could not be read, so exports will not include it.')}catch(e){say(e.message)}busy=false}
+$('file').onchange=e=>load(e.target.files[0]);$('drop').ondragover=e=>e.preventDefault();$('drop').ondrop=e=>{e.preventDefault();load(e.dataTransfer.files[0])};
+$('go').onclick=async()=>{if(busy)return;stop();busy=true;try{
+ const D=v.duration,step=Math.max(.5,D/1200),small=document.createElement('canvas');small.width=64;small.height=36;const s=small.getContext('2d',{willReadFrequently:true});
+ let prev,M=[],A=[];
+ for(let t=0;t<D;t+=step){await seek(v,t);s.drawImage(v,0,0,64,36);const d=s.getImageData(0,0,64,36).data;let m=0;if(prev)for(let i=0;i<d.length;i+=4)m+=Math.abs(d[i]-prev[i]);prev=d;M.push(m);
+  let a=0;if(audio){const x=audio.getChannelData(0),from=t*audio.sampleRate|0,to=Math.min(x.length,(t+step)*audio.sampleRate|0);for(let i=from;i<to;i+=8)a+=x[i]*x[i];a=Math.sqrt(a/Math.max(1,(to-from)/8))}A.push(a);
+  if(M.length%20==0)say(`Analyzing ${Math.round(t/D*100)}%`)}
+ const mm=Math.max(...M,1),am=Math.max(...A,1e-6),S=M.map((m,i)=>(audio?.6*A[i]/am+.4*m/mm:m/mm));
+ const len=Math.min(19.9,Math.max(10,+$('len').value||12),D),n=+$('count').value;clips=[];
+ for(const i of S.map((_,i)=>i).sort((a,b)=>S[b]-S[a])){if(clips.length>=n)break;const peak=i*step,st=Math.max(0,Math.min(D-len,peak-len*.6));
+  if(clips.some(c=>st<c.s+c.d&&c.s<st+len))continue;
+  clips.push({s:st,d:len,peak:peak-st,why:`Signal peak at ${peak.toFixed(1)}s: loudness ${audio?Math.round(A[i]/am*100)+'%':'unavailable'}, screen change ${Math.round(M[i]/mm*100)}% of the recording’s maximum.`,z:1,x:.5,y:.5,cap:'',size:80,color:'#ffffff',cy:.16,cs:0,ce:3,vol:1,memes:[],fx:[],h:[],f:[]})}
+ cur=0;say(`Found ${clips.length} of ${n} non-overlapping clips. Check each one: this measures sound and motion, not story.`);
+}catch(e){say(e.message)}busy=false;tabs();ui()};
+function tabs(){$('tabs').innerHTML='';clips.forEach((c,i)=>{const b=document.createElement('button');b.textContent='Clip '+(i+1);b.className=i==cur?'on':'';b.onclick=()=>{if(busy)return;stop();cur=i;tabs();ui()};$('tabs').append(b)});$('zip').disabled=!clips.length}
+function change(fn){const c=C();if(!c||busy)return;stop();const{h,f,...state}=c;c.h.push(JSON.stringify(state));c.f=[];fn(c);ui()}
+function back(a,b){const c=C();if(!c||busy||!c[a].length)return;stop();const{h,f,...state}=c;c[b].push(JSON.stringify(state));Object.assign(c,JSON.parse(c[a].pop()));ui()}
+$('undo').onclick=()=>back('h','f');$('redo').onclick=()=>back('f','h');
+onkeydown=e=>{if((e.ctrlKey||e.metaKey)&&'zy'.includes(e.key)){e.preventDefault();e.key=='z'?back('h','f'):back('f','h')}};
+function field(box,label,obj,key,type='number'){const l=document.createElement('label'),i=document.createElement('input');l.textContent=label;i.type=type;i.step=.05;i.value=typeof obj[key]=='number'?+obj[key].toFixed(2):obj[key];
+ i.onchange=()=>change(c=>{let val=type=='number'?+i.value:i.value;if(obj===c){if(key=='s')val=Math.max(0,Math.min(v.duration-c.d,val));if(key=='d'){val=Math.max(1,Math.min(19.9,v.duration-c.s,val))}if(key=='z')val=Math.max(1,val)}obj[key]=val});l.append(i);box.append(l)}
+function btn(box,text,fn){const b=document.createElement('button');b.textContent=text;b.onclick=fn;box.append(b)}
+function head(box,t){const h=document.createElement('h2');h.textContent=t;box.append(h)}
+function ui(){const c=C(),E=$('ed');E.innerHTML='';if(!c){E.textContent='No clip selected.';g.clearRect(0,0,1080,1920);return}
+ E.append(c.why);head(E,'Trim and framing');field(E,'Start (s)',c,'s');field(E,'Length (s)',c,'d');field(E,'Zoom',c,'z');field(E,'Left–right (0–1)',c,'x');field(E,'Up–down (0–1)',c,'y');field(E,'Game volume (0–1)',c,'vol');
+ head(E,'Caption');field(E,'Text',c,'cap','text');field(E,'Size',c,'size');field(E,'Color',c,'color','color');field(E,'Height (0–1)',c,'cy');field(E,'Shows at (s)',c,'cs');field(E,'Hides at (s)',c,'ce');
+ head(E,'Images');c.memes.forEach((m,n)=>{field(E,'At (s)',m,'t');field(E,'Lasts (s)',m,'d');field(E,'Across (0–1)',m,'x');field(E,'Down (0–1)',m,'y');field(E,'Width (0–1)',m,'w');btn(E,'Remove image',()=>change(c=>c.memes.splice(n,1)))});
+ head(E,'Sound effects');const r=document.createElement('div');r.className='row';for(const k of['boom','pop','scratch'])btn(r,'Add '+k,()=>change(c=>c.fx.push({k,t:+$('head').value,v:.7})));btn(r,'Boom on peak',()=>change(c=>c.fx.push({k:'boom',t:Math.min(c.peak,c.d),v:.7})));E.append(r);
+ c.fx.forEach((x,n)=>{field(E,x.k+' at (s)',x,'t');field(E,'Volume',x,'v');btn(E,'Remove '+x.k,()=>change(c=>c.fx.splice(n,1)))});
+ head(E,'Export');btn(E,'Download MP4',()=>run([cur]));
+ $('head').max=c.d;$('head').value=Math.min($('head').value,c.d);show()}
+function draw(t){const c=C();if(!c||!v.videoWidth)return;paint(c,t);$('time').textContent=t.toFixed(1)+'s'}
+function paint(c,t){const W=1080,H=1920,k=Math.max(W/v.videoWidth,H/v.videoHeight)*c.z,w=v.videoWidth*k,h=v.videoHeight*k;g.fillStyle='#000';g.fillRect(0,0,W,H);g.drawImage(v,(W-w)*c.x,(H-h)*c.y,w,h);
+ for(const m of c.memes){const im=lib[m.i];if(t<m.t||t>m.t+m.d)continue;const a=Math.max(0,Math.min(1,(t-m.t)/.2,(m.t+m.d-t)/.2)),mw=W*m.w*(.85+.15*a),mh=mw*im.height/im.width;g.globalAlpha=a;g.drawImage(im,W*m.x-mw/2,H*m.y-mh/2,mw,mh);g.globalAlpha=1}
+ if(c.cap&&t>=c.cs&&t<=c.ce){g.font=`700 ${c.size}px Barlow,sans-serif`;g.textAlign='center';g.lineJoin='round';g.lineWidth=c.size/7;g.strokeStyle='#000';g.fillStyle=c.color;let line='',lines=[];for(const word of c.cap.split(' ')){const n=line?line+' '+word:word;if(line&&g.measureText(n).width>960){lines.push(line);line=word}else line=n}lines.push(line);lines.forEach((l,i)=>{const y=H*c.cy+i*c.size*1.15;g.strokeText(l,540,y);g.fillText(l,540,y)})}}
+async function show(){const c=C();if(!c||busy)return;const t=+$('head').value;await seek(v,c.s+t);draw(t)}
+$('head').oninput=()=>{stop();show()};
+function sfx(x,kind,when,vol,skip=0){const dur={boom:1,pop:.15,scratch:.4}[kind],b=x.createBuffer(1,dur*48000|0,48000),d=b.getChannelData(0);let ph=0;
+ for(let i=0;i<d.length;i++){const t=i/48000,e=Math.pow(1-t/dur,2);ph+=2*Math.PI*(kind=='boom'?90-55*t:kind=='pop'?300+3000*t:600+400*Math.sin(t*40))/48000;d[i]=e*(kind=='scratch'?Math.sin(ph)*.4+(Math.random()-.5)*Math.abs(Math.sin(t*30)):Math.sin(ph))}
+ const s=x.createBufferSource(),gn=x.createGain();s.buffer=b;gn.gain.value=vol;s.connect(gn).connect(x.destination);s.start(when,skip);return s}
+let playing=false;
+function stop(){playing=false;v.pause();nodes.forEach(n=>n.stop());nodes=[];$('play').textContent='Play'}
+$('play').onclick=async()=>{const c=C();if(!c||busy)return;if(playing)return stop();let t0=+$('head').value;if(t0>=c.d-.1)t0=0;await seek(v,c.s+t0);v.volume=Math.max(0,Math.min(1,c.vol));ac=ac||new AudioContext({sampleRate:48000});await ac.resume();await v.play();playing=true;$('play').textContent='Pause';
+ nodes=c.fx.filter(x=>x.t>=t0).map(x=>sfx(ac,x.k,ac.currentTime+x.t-t0,x.v));
+ (function tick(){if(!playing)return;const t=v.currentTime-c.s;if(t>=c.d||v.ended)return stop();$('head').value=t;draw(t);requestAnimationFrame(tick)})()};
+$('imgs').onchange=async e=>{for(const f of e.target.files){const im=new Image();im.src=URL.createObjectURL(f);try{await im.decode()}catch(err){continue}const i=lib.push(im)-1,el=im.cloneNode();el.title=f.name;el.onclick=()=>change(c=>c.memes.push({i,t:+$('head').value,d:2,x:.5,y:.72,w:.5}));$('lib').append(el)}};
+async function render(c){if(!window.VideoEncoder||!window.Mp4Muxer)throw Error('Export needs current Chrome or Edge and an internet connection.');
+ const vc={codec:'avc1.640028',width:1080,height:1920,bitrate:8e6,framerate:30},ec={codec:'mp4a.40.2',sampleRate:48000,numberOfChannels:2,bitrate:160000},hasA=audio||c.fx.length;
+ if(!(await VideoEncoder.isConfigSupported(vc)).supported)throw Error('This browser cannot encode H.264.');
+ if(hasA&&!(window.AudioEncoder&&(await AudioEncoder.isConfigSupported(ec)).supported))throw Error('This browser cannot encode AAC. Use Chrome or Edge on Windows or Mac.');
+ const target=new Mp4Muxer.ArrayBufferTarget(),mux=new Mp4Muxer.Muxer({target,fastStart:'in-memory',video:{codec:'avc',width:1080,height:1920},audio:hasA?{codec:'aac',sampleRate:48000,numberOfChannels:2}:undefined});
+ let err;const fail=e=>err=e,ve=new VideoEncoder({output:(k,m)=>mux.addVideoChunk(k,m),error:fail});ve.configure(vc);
+ const N=Math.floor(c.d*30);for(let i=0;i<N;i++){await seek(v,c.s+i/30);paint(c,i/30);const fr=new VideoFrame(cv,{timestamp:Math.round(i*1e6/30),duration:33333});ve.encode(fr,{keyFrame:i%60==0});fr.close();while(ve.encodeQueueSize>8)await wait(5);if(err)throw err;if(i%15==0)say(`Exporting ${Math.round(i/N*100)}%`)}
+ await ve.flush();ve.close();
+ if(hasA){const n=Math.floor(N/30*48000),o=new OfflineAudioContext(2,n,48000);if(audio){const s=o.createBufferSource(),gn=o.createGain();s.buffer=audio;gn.gain.value=c.vol;s.connect(gn).connect(o.destination);s.start(0,c.s,c.d)}
+  c.fx.forEach(x=>sfx(o,x.k,Math.max(0,x.t),x.v));const out=await o.startRendering(),ae=new AudioEncoder({output:(k,m)=>mux.addAudioChunk(k,m),error:fail});ae.configure(ec);
+  const data=new Float32Array(n*2);data.set(out.getChannelData(0));data.set(out.getChannelData(1),n);const ad=new AudioData({format:'f32-planar',sampleRate:48000,numberOfFrames:n,numberOfChannels:2,timestamp:0,data});ae.encode(ad);ad.close();await ae.flush();ae.close()}
+ if(err)throw err;mux.finalize();const blob=new Blob([target.buffer],{type:'video/mp4'}),t=document.createElement('video'),url=URL.createObjectURL(blob),p=once(t,'loadeddata');t.src=url;await p;URL.revokeObjectURL(url);
+ if(t.videoWidth!=1080||Math.abs(t.duration-c.d)>.5)throw Error('The exported file failed validation.');return blob}
+function save(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+async function run(ids,zip){if(busy)return;stop();busy=true;try{const z=zip&&new JSZip();for(const i of ids){const b=await render(clips[i]),name=`clip-${i+1}.mp4`;z?z.file(name,b):save(b,name)}if(z)save(await z.generateAsync({type:'blob'}),'clipforge-clips.zip');say('Export finished.')}catch(e){say('Export failed: '+e.message)}busy=false;show()}
+$('zip').onclick=()=>run(clips.map((_,i)=>i),true);
+onbeforeunload=e=>{if(clips.length)e.preventDefault()};
+</script></body></html>
