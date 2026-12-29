@@ -1,0 +1,114 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CLIP GENERATOR by DEV</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@800&family=Manrope:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0e0d13;--p:#18171f;--a:#8b5cf6;--b:#38bdf8;--t:#eeecf5;--m:#9a96ab;--ok:#6ccf94}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:15px Manrope,system-ui,sans-serif;color-scheme:dark}
+h1,h2,.logo{font-family:Syne,system-ui;margin:0}.logo{font-size:20px;line-height:1}.logo small{display:block;font:11px Manrope;color:var(--b)}
+header{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:14px 20px;background:var(--p)}
+nav button{background:none;border:0;border-bottom:2px solid transparent}nav .on{border-color:var(--a)}
+main{max-width:980px;margin:auto;padding:20px}section{display:none;animation:in .25s}section.on{display:block}@keyframes in{from{opacity:0}}
+button,select,input[type=text],input[type=number]{font:inherit;color:var(--t);background:#24222e;border:1px solid #38354a;border-radius:8px;padding:8px 12px}
+button{cursor:pointer;transition:.2s}button:hover{border-color:var(--a)}.go{background:var(--a);border-color:var(--a);color:#fff;font-weight:700}
+#drop{display:block;border:2px dashed #4a4264;border-radius:16px;padding:32px;text-align:center;margin:18px 0}#drop.over{border-color:var(--b)}
+.stage{position:relative;max-width:100%}video,canvas{max-width:100%;border-radius:10px}#v{width:100%;max-height:50vh;background:#000}
+.scan{position:absolute;top:0;bottom:0;width:2px;background:var(--b);box-shadow:0 0 14px var(--b);display:none}
+#line{height:48px;background:var(--p);position:relative;border-radius:8px;margin:10px 0}#line i{position:absolute;bottom:0;width:4px;background:var(--a);cursor:pointer}
+progress{width:100%;accent-color:var(--a)}
+.card{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--p);padding:12px;border-radius:10px;margin:8px 0}.card img{width:120px;border-radius:6px}.card div{flex:1;min-width:180px}.card input[type=number]{width:80px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:12px 0}.m{color:var(--m)}#out{width:270px;background:#000}
+#load{position:fixed;inset:0;background:var(--bg);display:grid;place-content:center;text-align:center;z-index:9;animation:gone .5s 1.4s forwards}#load .logo{font-size:30px;animation:rev 1s}
+@keyframes rev{from{opacity:0;letter-spacing:.3em}}@keyframes gone{to{opacity:0;visibility:hidden}}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important;animation-delay:0s!important;transition:none!important}}
+</style>
+<div id="load"><div class="logo">CLIP GENERATOR<small>by DEV</small></div></div>
+<header><div class="logo">CLIP GENERATOR<small>by DEV</small></div><nav>
+<button data-s="studio" class="on">Studio</button><button data-s="clips">Clips</button><button data-s="pov">POV</button><button data-s="exp">Export</button><button data-s="about">About</button></nav></header>
+<main>
+<section id="studio" class="on"><h1>Welcome to your creative studio, Dev.</h1><p class="m">Your Gameplay. Your Moments. Your Reels.</p>
+<label id="drop">Drop an MP4, MOV or WebM here, or choose a file (up to 2 GB)<br><input type="file" id="file" accept="video/mp4,video/quicktime,video/webm"></label>
+<p id="info" class="m">No gameplay loaded yet.</p>
+<div class="stage"><video id="v" controls playsinline></video><span class="scan" id="scan"></span></div>
+<div class="row"><select id="len"><option>5</option><option>10</option><option>15</option><option selected>18</option><option>20</option><option>25</option><option>30</option></select> seconds per clip
+<button class="go" id="run">Analyse gameplay</button></div><progress id="pr" value="0" max="1"></progress><p id="st" class="m"></p><div id="line"></div></section>
+<section id="clips"><h2>Best hooks</h2><div class="row"><select id="filter"><option value="">All moments</option><option value="jump">Possible jumpscares</option></select><button id="all">Select all</button><button id="none">Deselect all</button><b id="count">Selected: 0</b><button class="go" id="make">Create my reel</button></div><div id="list"><p class="m">Analyse a recording to find moments.</p></div></section>
+<section id="pov"><h2>POV generator</h2><div class="row"><select id="cat"></select><button class="go" id="gen">Generate 10</button></div><div id="povs"></div></section>
+<section id="exp"><h2>Export studio</h2>
+<div class="row"><label>POV text <input type="text" id="text" size="34"></label><label>Crop position <input type="range" id="pan" max="1" step=".01" value=".5"></label></div>
+<div class="row"><label>Cat image <input type="file" id="cat_img" accept="image/png,image/jpeg,image/webp"></label><label>Show at second <input type="number" id="at" value="3" min="0"></label><label>for <input type="number" id="dur" value="2" min="1"></label></div>
+<div class="row"><label>Music <input type="file" id="music" accept="audio/*"></label><label>Music volume <input type="range" id="mv" max="1" step=".05" value=".3"></label><label>Game volume <input type="range" id="gv" max="1" step=".05" value="1"></label></div>
+<div class="row"><button class="go" id="render">Export reel</button><a id="dl"></a></div><progress id="ep" value="0" max="1"></progress><p id="es" class="m">Select clips first. Keep this tab visible while exporting.</p><canvas id="out" width="1080" height="1920"></canvas></section>
+<section id="about"><h2>CLIP GENERATOR</h2><p>Created by DEV. Built for creators who turn ordinary gameplay into unforgettable moments.</p><p class="m">Version 0.1. HTML, Canvas, Web Audio, MediaRecorder and IndexedDB. Your files are processed on this device and are not uploaded. Only fonts load from Google.</p></section>
+</main>
+<script>
+const $=id=>document.getElementById(id),v=$('v');let file,clips=[],url,busy=false;
+function show(s){document.querySelectorAll('section,nav button').forEach(e=>e.classList.toggle('on',e.id===s||e.dataset.s===s))}
+document.querySelector('nav').onclick=e=>e.target.dataset.s&&show(e.target.dataset.s);
+const db=new Promise(r=>{const q=indexedDB.open('clipgen',1);q.onupgradeneeded=()=>q.result.createObjectStore('p');q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)});
+const key=()=>file.name+'|'+file.size;
+async function save(){const d=await db;if(d&&file)d.transaction('p','readwrite').objectStore('p').put({clips,text:$('text').value},key())}
+function load(f){if(!f||busy)return;if(f.size>2*1024**3){$('info').textContent='That file is over 2 GB. Trim or compress it first.';return}
+file=f;clips=[];draw();URL.revokeObjectURL(url);v.src=url=URL.createObjectURL(f);
+v.onloadedmetadata=async()=>{$('info').textContent=`${f.name}, ${(f.size/1e6).toFixed(1)} MB, ${fmt(v.duration)}, ${v.videoWidth}×${v.videoHeight}`;const d=await db;if(!d)return;const q=d.transaction('p').objectStore('p').get(key());q.onsuccess=()=>{if(q.result){clips=q.result.clips;$('text').value=q.result.text;draw();$('st').textContent='Restored your saved clips for this file.'}}};
+v.onerror=()=>$('info').textContent='This browser cannot play that file. Try an H.264 MP4.'}
+$('file').onchange=e=>load(e.target.files[0]);
+const dz=$('drop');dz.ondragover=e=>{e.preventDefault();dz.classList.add('over')};dz.ondragleave=()=>dz.classList.remove('over');dz.ondrop=e=>{e.preventDefault();dz.classList.remove('over');load(e.dataTransfer.files[0])};
+const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+const seek=(el,t)=>new Promise(r=>{if(Math.abs(el.currentTime-t)<.01&&el.readyState>1)return r();const done=()=>{clearTimeout(k);el.removeEventListener('seeked',done);r()},k=setTimeout(done,4000);el.addEventListener('seeked',done);el.currentTime=t});
+const p98=a=>[...a].sort((x,y)=>x-y)[Math.floor(a.length*.98)]||1;
+async function analyse(){if(!file||!isFinite(v.duration)){$('st').textContent='Load a video with a readable duration first.';return}
+if(busy)return;busy=true;v.pause();$('scan').style.display='block';$('line').innerHTML='';
+try{const D=v.duration,step=Math.max(.5,D/3000),n=Math.floor(D/step);
+let rms=null;if(file.size<3e8){$('st').textContent='Reading audio';try{const ac=new OfflineAudioContext(1,1,8000),buf=await ac.decodeAudioData(await file.arrayBuffer()),d=buf.getChannelData(0),w=Math.floor(step*buf.sampleRate);rms=Array.from({length:n},(_,i)=>{let s=0;for(let j=i*w;j<(i+1)*w&&j<d.length;j++)s+=d[j]*d[j];return Math.sqrt(s/w)})}catch{}}
+const c=document.createElement('canvas');c.width=64;c.height=36;const x=c.getContext('2d',{willReadFrequently:true});let prev,vis=[];
+for(let i=0;i<n;i++){await seek(v,i*step);x.drawImage(v,0,0,64,36);const d=x.getImageData(0,0,64,36).data;let s=0;if(prev)for(let j=0;j<d.length;j+=4)s+=Math.abs(d[j]+d[j+1]+d[j+2]-prev[j]-prev[j+1]-prev[j+2]);prev=d;vis.push(s/(64*36*765));
+$('pr').value=i/n;$('scan').style.left=(i%40)/40*100+'%';if(!(i%10))$('st').textContent=`Scanning frames at ${fmt(i*step)} of ${fmt(D)}`}
+const rise=rms?rms.map((a,i)=>{const b=rms.slice(Math.max(0,i-10),i).sort((p,q)=>p-q);return b.length?Math.max(0,a-b[b.length>>1]):0}):[];
+const vm=Math.max(p98(vis),.05),am=rms?Math.max(p98(rise),.02):1;
+const hits=vis.map((q,i)=>{const V=Math.min(1,q/vm),A=rms?Math.min(1,rise[i]/am):0;return{t:i*step,V,A,score:Math.round(rms?45*V+45*A+(V>.5&&A>.5?10:0):90*V)}}).filter(h=>h.score>=35).sort((a,b)=>b.score-a.score);
+const L=+$('len').value,keep=[];for(const h of hits){if(keep.length<12&&keep.every(k=>Math.abs(k.t-h.t)>L))keep.push(h)}
+clips=[];for(const h of keep){const start=Math.max(0,Math.min(h.t-L*.6,D-L));await seek(v,h.t);x.drawImage(v,0,0,64,36);const th=document.createElement('canvas');th.width=240;th.height=135;th.getContext('2d').drawImage(v,0,0,240,135);
+const jump=h.V>.45&&h.A>.45;clips.push({t:h.t,start,len:Math.min(L,D),score:h.score,jump,sel:false,thumb:th.toDataURL('image/jpeg',.6),
+type:jump?'Possible jumpscare':h.V>.45?'Sudden visual change':'Audio rise',why:`Visual activity ${Math.round(h.V*100)}%, audio rise ${rms?Math.round(h.A*100)+'%':'not measured'}`})}
+for(const k of clips){const m=document.createElement('i');m.style.cssText=`left:${k.t/D*99}%;height:${k.score}%`;m.title=fmt(k.t);m.onclick=()=>v.currentTime=k.t;$('line').append(m)}
+$('st').textContent=`Found ${clips.length} moments.`+(rms?'':' Audio was not analysed (file over 300 MB or unreadable audio), so scores are visual only.');draw();save()}
+catch(e){$('st').textContent='Analysis stopped: '+e.message}finally{busy=false;$('scan').style.display='none';$('pr').value=1}}
+$('run').onclick=analyse;
+function draw(){const L=$('list');L.innerHTML=clips.length?'':'<p class="m">No moments yet. Analyse a recording.</p>';
+clips.forEach((c,i)=>{if($('filter').value&&!c.jump)return;const e=document.createElement('div');e.className='card';
+e.innerHTML=`<input type="checkbox" aria-label="Select clip" ${c.sel?'checked':''}><img src="${c.thumb}" alt=""><div><b>${c.type}, score ${c.score}</b><br><span class="m">${fmt(c.start)}. ${c.why}</span></div>
+<label>Start <input type="number" data-k="start" value="${c.start.toFixed(1)}" min="0" step=".5"></label><label>Seconds <input type="number" data-k="len" value="${c.len}" min="1" max="60"></label><button data-a="play">Preview</button><button data-a="up">Move up</button><button data-a="del">Delete</button>`;
+e.onchange=ev=>{const k=ev.target.dataset.k;if(k)c[k]=Math.max(k==='len'?1:0,+ev.target.value);else c.sel=ev.target.checked;count();save()};
+e.onclick=ev=>{const a=ev.target.dataset.a;if(!a||busy)return;if(a==='play'){show('studio');v.currentTime=c.start;v.play();v.ontimeupdate=()=>{if(v.currentTime>=c.start+c.len){v.pause();v.ontimeupdate=null}}}else{if(a==='del')clips.splice(i,1);else if(i)[clips[i-1],clips[i]]=[c,clips[i-1]];draw();save()}};L.append(e)});count()}
+function count(){$('count').textContent='Selected: '+clips.filter(c=>c.sel).length}
+$('filter').onchange=draw;$('all').onclick=()=>{clips.forEach(c=>c.sel=true);draw()};$('none').onclick=()=>{clips.forEach(c=>c.sel=false);draw()};$('make').onclick=()=>show('exp');
+const P={Jumpscare:['the hallway was "empty"','you said it was just the wind','the door opens by itself','you turn around one time','the music suddenly stops','you thought you were safe','your friend says "look behind you"','the lights pick the worst moment','you check the closet anyway','it was waiting the whole time','the jumpscare had your name on it','you relax for one second'],
+Funny:['your survival plan is screaming','you have zero survival instincts','you hide in the most obvious spot','the monster watches you struggle','you press the button nobody asked you to','you run straight back to the danger','the tutorial did not prepare you','your character picks now to get stuck','you lead the monster to your friends','you open the door "just to check"','confidence was your only weapon','you die to the easy part'],
+Friends:['your friend leaves you behind','the whole server screams at once','your teammate "goes first"','your friend laughs, then it chases them','nobody remembers the plan','you trusted the loudest player','your duo becomes a solo','they close the door on you','your friend reacts before anything happens','someone says "split up"','the quiet friend was right','you are the bait and nobody told you'],
+Suspense:['something is breathing nearby','the footsteps are not yours','you have one hiding spot left','the exit is right there','the chase music starts','you hear your name','the hallway keeps getting longer','the flashlight starts flickering','it walks past your locker','you are almost out','the last key is in the dark room','everything goes silent']};
+$('cat').innerHTML=Object.keys(P).map(k=>`<option>${k}</option>`).join('');
+let used=[];try{used=JSON.parse(localStorage.povs||'[]')}catch{}
+$('gen').onclick=()=>{const all=P[$('cat').value].map(s=>'POV: '+s),mix=a=>a.sort(()=>Math.random()-.5);const list=[...mix(all.filter(s=>!used.includes(s))),...mix(all.filter(s=>used.includes(s)))].slice(0,10);used=[...new Set([...list,...used])].slice(0,100);try{localStorage.povs=JSON.stringify(used)}catch{}
+$('povs').innerHTML='';for(const s of list){const r=document.createElement('div');r.className='card';r.innerHTML='<div></div><button>Use</button><button>Copy</button>';r.firstChild.textContent=s;const[u,cp]=r.querySelectorAll('button');u.onclick=()=>{$('text').value=s;save();show('exp')};cp.onclick=()=>navigator.clipboard.writeText(s);$('povs').append(r)}};
+let cat;$('cat_img').onchange=e=>{const f=e.target.files[0];if(!f)return;cat=new Image();cat.src=URL.createObjectURL(f)};
+let ac,src,game,dest;const music=new Audio();let mg;music.loop=true;$('music').onchange=e=>{const f=e.target.files[0];if(f)music.src=URL.createObjectURL(f)};
+async function render(){const sel=clips.filter(c=>c.sel);if(busy||!sel.length||!file){$('es').textContent='Load a video and select at least one clip.';return}
+const types=['video/mp4;codecs=avc1.640028,mp4a.40.2','video/mp4;codecs=avc1.42E028,mp4a.40.2','video/webm;codecs=vp9,opus','video/webm'],type=window.MediaRecorder&&types.find(t=>MediaRecorder.isTypeSupported(t));
+if(!type){$('es').textContent='This browser cannot record video. Use a current Chrome or Edge.';return}
+busy=true;v.pause();v.ontimeupdate=null;
+try{if(!ac){ac=new AudioContext();dest=ac.createMediaStreamDestination();game=ac.createGain();mg=ac.createGain();src=ac.createMediaElementSource(v);src.connect(game);game.connect(dest);game.connect(ac.destination);ac.createMediaElementSource(music).connect(mg);mg.connect(dest)}
+await ac.resume();game.gain.value=+$('gv').value;mg.gain.value=+$('mv').value;
+const c=$('out'),x=c.getContext('2d'),stream=c.captureStream(30);dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
+const rec=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:8e6}),parts=[];rec.ondataavailable=e=>parts.push(e.data);const stopped=new Promise(r=>rec.onstop=r);
+const total=sel.reduce((s,k)=>s+Math.min(k.len,v.duration-k.start),0);let done=0;music.currentTime=0;
+for(const k of sel){await seek(v,k.start);const end=Math.min(k.start+k.len,v.duration);await v.play();if(music.src)await music.play();rec.state==='inactive'?rec.start(1000):rec.resume();
+await new Promise(r=>{const frame=()=>{const t=done+v.currentTime-k.start,s=Math.max(1080/v.videoWidth,1920/v.videoHeight),w=v.videoWidth*s,h=v.videoHeight*s;x.drawImage(v,(1080-w)*$('pan').value,(1920-h)/2,w,h);
+const at=+$('at').value,d=+$('dur').value;if(cat?.complete&&t>=at&&t<at+d){x.globalAlpha=Math.max(0,Math.min(1,(t-at)*4,(at+d-t)*4));const cw=600,ch=cw*cat.height/cat.width;x.drawImage(cat,240,1700-ch,cw,ch);x.globalAlpha=1}
+x.font='800 64px Syne,sans-serif';x.textAlign='center';x.lineWidth=12;x.lineJoin='round';x.strokeStyle='#000';x.fillStyle='#fff';let line='',y=240;for(const word of $('text').value.split(' ').concat(null)){if(word===null||(line&&x.measureText(line+' '+word).width>940)){x.strokeText(line,540,y);x.fillText(line,540,y);y+=80;line=word||''}else line=line?line+' '+word:word}
+$('ep').value=t/total;$('es').textContent=`Rendering ${Math.min(100,Math.round(t/total*100))}%, about ${Math.max(0,Math.ceil(total-t))}s left`;v.currentTime<end&&!v.ended?requestAnimationFrame(frame):r()};frame()});
+rec.pause();v.pause();music.pause();done+=end-k.start}
+rec.stop();await stopped;const ext=type.includes('mp4')?'mp4':'webm',a=$('dl');URL.revokeObjectURL(a.href);a.href=URL.createObjectURL(new Blob(parts,{type:type.split(';')[0]}));a.download='clip-generator-by-dev.'+ext;a.textContent='Download '+ext.toUpperCase();a.style.color='var(--ok)';
+$('es').textContent=ext==='mp4'?'Reel ready.':'Reel ready as WebM. This browser cannot record MP4, so use current Chrome or Edge for Instagram.'}
+catch(e){$('es').textContent='Export failed: '+e.message}finally{busy=false;v.pause();music.pause()}}
+$('render').onclick=render;
+</script></html>
