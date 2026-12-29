@@ -1,149 +1,215 @@
-<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Clip Generator by Dev</title>
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Clip Generator</title>
 <style>
-body{margin:0;background:#101018;color:#eeeaf6;font:14px system-ui}main{max-width:1100px;margin:auto;padding:16px}
-h1{font:800 clamp(28px,6vw,56px)/1 "Arial Narrow",system-ui;margin:24px 0 8px}
-section{background:#1a1a26;border-radius:10px;padding:14px;margin:12px 0}
-button,select,input,textarea{font:inherit;background:#27273a;color:inherit;border:1px solid #3d3d58;border-radius:6px;padding:6px 10px;margin:2px}
-button{cursor:pointer}button:hover{border-color:#ffb020}.go{background:#ffb020;color:#141008;font-weight:700}
-#studio{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
-canvas{width:100%;max-width:340px;background:#000;border-radius:10px}label{display:inline-block;margin:3px}input[type=number]{width:70px}
-footer{opacity:.6;text-align:center}</style>
-<main><h1>Your Gameplay. Your Best Moments.</h1>
-<p>Clip Generator by Dev. Turn Roblox recordings into Reels. MP4, MOV, MKV, WebM, up to 2 GB.</p>
-<section id="drop">Drop gameplay here or <input type="file" id="file" accept=".mp4,.mov,.mkv,.webm" multiple><br>
-<label>Clips <input id="count" type="number" value="5" min="1" max="30"></label>
-<label>Seconds <input id="len" type="number" value="18" min="5" max="60"></label>
-<label><input type="checkbox" class="type" value="scare" checked>Possible scares</label>
-<label><input type="checkbox" class="type" value="action" checked>Fast action</label>
-<label><input type="checkbox" class="type" value="surprise" checked>Visual surprises</label>
-<div id="status" role="status"></div><button id="cancel" hidden>Cancel upload</button></section>
-<section><button id="undo">Undo</button><button id="redo">Redo</button><button id="all">Download all</button><button id="stopx" hidden>Cancel export</button><div id="list">No clips yet. Add a recording to start.</div></section>
-<div id="studio" hidden><div><canvas id="cv" width="1080" height="1920"></canvas><br><button id="play">Play / pause</button><video id="vid" hidden playsinline></video></div>
-<div><section id="props"></section><section><button id="add">Add text</button><button id="clear">Remove all text</button><div id="texts"></div></section><section>Add images <input type="file" id="img" accept="image/png,image/jpeg,image/webp" multiple><div id="imgs"></div></section><section>Music or sound effect <input type="file" id="mus" accept="audio/*"><button id="nomus">Remove music</button></section>
-<section><label><input type="checkbox" id="withText" checked>Include text</label> <select id="fps"><option>30<option>60</select> fps <button class="go" id="export">Download video</button></section></div></div><footer>Made by Dev</footer></main>
-<script>
-const $=s=>document.querySelector(s),vid=$('#vid'),ctx=$('#cv').getContext('2d');
-let clips=[],sel=-1,past=[],future=[],xhr;
-const snap=()=>JSON.stringify(clips);
-function commit(fn){past.push(snap());future=[];fn();render()}
-function step(a,b){if(!a.length)return;b.push(snap());clips=JSON.parse(a.pop());sel=Math.min(sel,clips.length-1);render()}
-$('#undo').onclick=()=>step(past,future);$('#redo').onclick=()=>step(future,past);
-const urls={};let nextId=0,stop=false,ac,gain,dest,busy=false,cancelled=false,mgain;const spares={},imgs={},mus=new Audio();
-const hooks={scare:['POV: you said "it\'s probably nothing"','POV: the quiet was a warning','POV: your calm had an expiry date'],
-action:['POV: no time to think','POV: the plan is now "move"','POV: things escalated'],
-surprise:['POV: you did not see that coming','POV: wait, what was that?','POV: the game had other ideas']};
+:root{color-scheme:dark;--bg:#101014;--panel:#1b1b22;--line:#33333f;--ink:#f2f0f6;--mute:#a19daf;--hot:#ffcb3d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px system-ui,sans-serif;padding:16px}
+h1{margin:0;font:800 30px "Arial Narrow",system-ui;font-stretch:condensed}small{color:var(--mute)}
+main{display:grid;grid-template-columns:260px 1fr 300px;gap:16px;margin-top:16px}@media(max-width:900px){main{grid-template-columns:1fr}}
+section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;min-width:0}
+label{display:block;margin:8px 0;color:var(--mute)}input,select,textarea,button{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px;max-width:100%}
+input:not([type=checkbox],[type=color]),select,textarea{width:100%}button{cursor:pointer;margin:2px}button.go{background:var(--hot);color:#111;border:0;font-weight:700}button:disabled{opacity:.4}
+canvas{display:block;width:100%;max-width:360px;margin:auto;background:#000;touch-action:none}
+.clip{display:flex;gap:8px;padding:8px;border:1px solid var(--line);border-radius:8px;margin:6px 0;cursor:pointer}.clip.on{border-color:var(--hot)}.clip img{width:80px;height:45px;object-fit:cover}
+progress{width:100%}#msg{color:var(--hot);min-height:1.4em}
+#v{position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:.01;pointer-events:none}
+@media(max-width:900px){body{padding:8px}main{display:flex;flex-direction:column}input,select,textarea,button{font-size:16px;min-height:42px}
+canvas{width:auto;height:42vh;max-width:100%}body.editing main>section:nth-child(2){order:-1;position:sticky;top:0;z-index:2}}
+</style></head><body>
+<h1>CLIP GENERATOR</h1><small>Designed for Dev. Videos stay on this computer.</small>
+<div id="msg" role="status"></div><progress id="bar" max="1" value="0"></progress>
+<main>
+<section>
+<label>Gameplay recording<input id="file" type="file" accept=".mp4,.mov,.mkv,.webm"></label><small id="info"></small>
+<label>Number of clips<input id="count" type="number" min="1" max="30" value="5"></label>
+<label>Clip length<select id="len"><option value="10,12">10–12 s</option><option value="12,15">12–15 s</option><option value="15,20" selected>15–20 s</option></select></label>
+<label>Sensitivity<input id="sens" type="range" min="0" max="1" step=".05" value=".5"></label>
+<label>Audio vs visual weight<input id="mix" type="range" min="0" max="1" step=".05" value=".55"></label>
+<button class="go" id="find" disabled>Find highlights</button><button id="stop">Cancel</button>
+<div id="list"></div><button id="all">Export all clips</button>
+</section>
+<section><canvas id="view" width="1080" height="1920"></canvas><button id="play">Play / pause</button><span id="time"></span></section>
+<section id="ed" hidden>
+<b id="why"></b>
+<label>Start (s)<input data-k="start" type="number" step=".1"></label>
+<label>End (s)<input data-k="end" type="number" step=".1"></label>
+<label>Framing<select data-k="fit"><option value="fill">Fill (crop)</option><option value="blur">Fit with blurred background</option></select></label>
+<label>Zoom<input data-k="zoom" type="range" min="1" max="2.5" step=".05"></label>
+<label>Move crop sideways<input data-k="x" type="range" min="-1" max="1" step=".05"></label>
+<button id="undo">Undo</button><button id="redo">Redo</button>
+<hr><label>Text layer<select id="layer"></select></label><button id="add">Add text</button><button id="del">Delete text</button>
+<label>Words (drag on video to move)<textarea data-t="s"></textarea></label>
+<label>Font<select data-t="font"><option>Impact</option><option>Arial</option><option>Georgia</option><option>Comic Sans MS</option><option>Courier New</option></select></label>
+<label>Size<input data-t="size" type="range" min="30" max="200"></label>
+<label>Colour <input data-t="color" type="color"></label>
+<label>Outline <input data-t="line" type="range" min="0" max="24"></label>
+<hr><label>POV ideas, based only on sound and motion signals<select id="pov"></select></label>
+<button id="more">New ideas</button><button id="use">Add to video</button><button id="copy">Copy</button>
+<hr><button class="go" id="export">Export MP4</button><div id="done"></div>
+</section>
+</main>
+<video id="v" playsinline preload="auto"></video>
+<script type="module">
+import {Input,Output,Conversion,BlobSource,BufferTarget,Mp4OutputFormat,AudioBufferSink,CanvasSink,ALL_FORMATS,QUALITY_HIGH} from 'https://cdn.jsdelivr.net/npm/mediabunny@1.25.0/+esm';
+const $=s=>document.querySelector(s), v=$('#v'), view=$('#view'), ctx=view.getContext('2d');
+if(matchMedia('(pointer:coarse)').matches){view.width=540;view.height=960;ctx.scale(.5,.5)}
+let file,key,dur=0,clips=[],cur=null,ti=0,cancelled=false,busy=false,undo=[],redo=[];
+const say=(m,p)=>{$('#msg').textContent=m;if(p!=null)$('#bar').value=p};
+const open=b=>new Input({source:new BlobSource(b),formats:ALL_FORMATS});
+const save=()=>{try{localStorage.setItem(key,JSON.stringify(clips))}catch{say('Could not save: browser storage is full or blocked.')}};
 
-const med=a=>[...a].sort((x,y)=>x-y)[a.length>>1]||0, mean=a=>a.reduce((x,y)=>x+y,0)/(a.length||1);
-function z(a){const m=med(a),q=mean(a),sd=Math.sqrt(mean(a.map(x=>(x-q)**2)))||1;return a.map(x=>(x-m)/sd)}
-const once=(e,n)=>new Promise((ok,no)=>{e.addEventListener(n,ok,{once:true});e.addEventListener('error',()=>no(Error('This browser cannot play the file. Try MP4 (H.264).')),{once:true})});
-async function loudness(f,n){const loud=Array(n).fill(0);try{
- const M=await import('https://cdn.jsdelivr.net/npm/mediabunny@1.24.0/+esm');
- const input=new M.Input({formats:M.ALL_FORMATS,source:new M.BlobSource(f)}),track=await input.getPrimaryAudioTrack();
- if(!track)return{loud,ok:false};const sum=Array(n).fill(0),num=Array(n).fill(0);
- for await(const{buffer,timestamp}of new M.AudioBufferSink(track).buffers()){if(stop)break;
-  const d=buffer.getChannelData(0);for(let i=0;i<d.length;i+=16){const t=Math.floor(timestamp+i/buffer.sampleRate);if(t>=0&&t<n){sum[t]+=d[i]*d[i];num[t]++}}
-  $('#status').textContent=`Listening to ${f.name}: ${Math.min(100,Math.round(timestamp/n*100))}%`}
- return{loud:sum.map((x,i)=>20*Math.log10(Math.sqrt(x/(num[i]||1))*32768+1)),ok:true}}catch(e){return{loud,ok:false}}}
-async function analyze(f,url,o){const v=document.createElement('video');v.muted=true;v.preload='auto';v.src=url;await once(v,'loadeddata');
- const dur=v.duration,n=Math.floor(dur*2),g=Object.assign(document.createElement('canvas'),{width:64,height:36}).getContext('2d',{willReadFrequently:true});
- const N=Math.ceil(dur),diff=Array(N).fill(0),move=Array(N).fill(0);let last;
- for(let i=0;i<n&&!stop;i++){const done=once(v,'seeked');v.currentTime=i/2;await done;g.drawImage(v,0,0,64,36);
-  const p=g.getImageData(0,0,64,36).data,l=new Float32Array(2304);for(let k=0;k<2304;k++)l[k]=(p[k*4]+p[k*4+1]+p[k*4+2])/3;
-  if(last){let d=0;for(let k=0;k<2304;k++)d+=Math.abs(l[k]-last[k]);d/=2304;const t=i>>1;diff[t]=Math.max(diff[t],d);move[t]+=d/2}
-  last=l;if(i%10==0)$('#status').textContent=`Watching ${f.name}: ${Math.round(i/n*100)}%`}
- const{loud,ok}=await loudness(f,N),zd=z(diff),zm=z(move),zr=z(loud.map((x,i)=>x-mean(i?loud.slice(Math.max(0,i-5),i):[x]))),found=[],base=med(move);
- for(let i=0;i<N;i++){const vis=Math.max(zd[i],zm[i]);if(vis<1.5||diff[i]<6)continue;
-  const calm=mean(i?move.slice(Math.max(0,i-6),i):[move[i]])<=base*1.2,up=ok?zr[i]:0;
-  const kind=up>1.5&&calm?'scare':mean(move.slice(i,i+5))>base*1.5?'action':'surprise';if(!o.types.includes(kind))continue;
-  found.push({i,kind,rank:vis+Math.max(0,up),score:Math.min(99,Math.round(35+9*Math.min(vis,4)+7*Math.max(0,Math.min(up,4)))),why:`Picture change ${vis.toFixed(1)}× above this recording's normal spread`+(up>1?', with a sudden rise in sound':'')})}
- const out=[];for(const c of found.sort((a,b)=>b.rank-a.rank)){const start=Math.max(0,Math.min(c.i-o.length*.55,dur-o.length)),end=Math.min(dur,start+o.length);
-  if(out.some(x=>start<x.end&&end>x.start))continue;out.push({...c,start:+start.toFixed(1),end:+end.toFixed(1)});}
- return{out,dur,ok}}
-$('#cancel').onclick=()=>stop=true;
-async function files(list){if(busy)return;busy=true;for(const f of list){try{
- if(f.size>2*1024**3)throw Error(f.name+' is over 2 GB');stop=false;$('#cancel').hidden=false;const id='v'+nextId++;urls[id]=URL.createObjectURL(f);
- const r=await analyze(f,urls[id],{count:+$('#count').value,length:+$('#len').value,types:[...document.querySelectorAll('.type:checked')].map(e=>e.value)});
- if(!stop){spares[id]=r.out.slice(+$('#count').value);r.out=r.out.slice(0,+$('#count').value)}
- if(!stop)commit(()=>r.out.forEach(c=>clips.push({...c,video:id,name:f.name,dur:r.dur,zoom:1,x:50,bright:0,contrast:1,sat:1,volume:1,fade:true,punch:c.kind=='scare',shake:false,blur:false,music:.5,texts:[],imgs:[]})));
- $('#status').textContent=stop?'Analysis cancelled.':`${f.name}: found ${r.out.length} moment(s).`+(r.ok?'':' Sound could not be read, so only the picture was analyzed.')
-}catch(e){$('#status').textContent=e.message}$('#cancel').hidden=true}busy=false}
-$('#file').onchange=e=>files([...e.target.files]);
-$('#drop').ondragover=e=>e.preventDefault();$('#drop').ondrop=e=>{e.preventDefault();files([...e.dataTransfer.files])};
-function el(tag,props,parent){const e=Object.assign(document.createElement(tag),props);parent.append(e);return e}
-function field(parent,o,key,label,type,min,max,stepv){const l=el('label',{textContent:label+' '},parent);
- const i=el('input',{type,min,max,step:stepv},l);type=='checkbox'?i.checked=o[key]:i.value=o[key];
- i.onchange=()=>commit(()=>o[key]=type=='checkbox'?i.checked:type=='text'||type=='color'?i.value:+i.value)}
-function render(){const L=$('#list');L.textContent=clips.length?'':'No clips yet. Add a recording to start.';
- clips.forEach((c,i)=>{const d=el('p',{},L);el('b',{textContent:`${c.kind} ${c.score}/99, ${c.start}s to ${c.end}s (${c.name}) `},d);
-  el('div',{textContent:c.why},d);el('button',{textContent:'Edit',onclick:()=>{sel=i;vid.src=urls[c.video];vid.onloadedmetadata=()=>vid.currentTime=c.start;render()}},d);
-  el('button',{textContent:'Regenerate',onclick:()=>{const n=(spares[c.video]||[]).shift();if(!n)return alert('No other distinct moment was found in this recording.');commit(()=>clips[i]={...c,...n,texts:[],imgs:[]})}},d);
-  el('button',{textContent:'Download',onclick:()=>run([i])},d);
-  el('button',{textContent:'Delete',onclick:()=>commit(()=>{clips.splice(i,1);sel=-1})},d)});
- const c=clips[sel];$('#studio').hidden=!c;if(!c)return vid.pause();
- if(vid.src!==urls[c.video]){vid.src=urls[c.video];vid.onloadedmetadata=()=>vid.currentTime=c.start}
- const P=$('#props');P.textContent='';
- [['start','Start',0,c.dur,.1],['end','End',0,c.dur,.1],['zoom','Zoom',1,2,.05],['x','Crop position',0,100,1],['bright','Brightness',-.3,.3,.02],['contrast','Contrast',.5,1.8,.05],['sat','Saturation',0,2,.1],['volume','Game volume',0,2,.1],['music','Music volume',0,2,.1]]
-  .forEach(([k,n,a,b,s])=>field(P,c,k,n,k=='start'||k=='end'?'number':'range',a,b,s));
- [['fade','Fade in and out'],['punch','Zoom punch at moment'],['shake','Shake at moment'],['blur','Show full frame on blur']].forEach(([k,n])=>field(P,c,k,n,'checkbox'));
- const T=$('#texts');T.textContent='';
- c.texts.forEach((t,i)=>{const d=el('div',{},T);field(d,t,'text','Text','text');field(d,t,'color','Colour','color');field(d,t,'size','Size','range',30,160,2);field(d,t,'x','Left/right','range',0,100,1);field(d,t,'y','Up/down','range',5,95,1);field(d,t,'rot','Rotate','range',-45,45,1);field(d,t,'alpha','Opacity','range',.1,1,.05);
-  field(d,t,'bg','Background','color');field(d,t,'box','Show background','checkbox');field(d,t,'italic','Italic','checkbox');field(d,t,'glow','Glow','checkbox');
-  const an=el('select',{},d);['none','fade','pop','slide'].forEach(f=>el('option',{textContent:f},an));an.value=t.anim;an.onchange=()=>commit(()=>t.anim=an.value);
-  const s=el('select',{},d);['Arial Black','Impact','Georgia','Comic Sans MS','Courier New'].forEach(f=>el('option',{textContent:f},s));s.value=t.font;s.onchange=()=>commit(()=>t.font=s.value);
-  field(d,t,'from','Show at (s)','number',0,60,.1);field(d,t,'to','Hide at (s)','number',0,60,.1);
-  el('button',{textContent:'Duplicate',onclick:()=>commit(()=>c.texts.push({...t,y:Math.min(95,t.y+10)}))},d);
-  el('button',{textContent:'Delete',onclick:()=>commit(()=>c.texts.splice(i,1))},d)});
- const I=$('#imgs');I.textContent='';c.imgs.forEach((m,i)=>{const d=el('div',{},I);el('b',{textContent:'Image '+(i+1)},d);
-  [['x','Left/right',0,100],['y','Up/down',0,100],['w','Size',5,150],['rot','Rotate',-180,180],['alpha','Opacity %',0,100],['cl','Crop left %',0,45],['cr','Crop right %',0,45],['ct','Crop top %',0,45],['cb','Crop bottom %',0,45]].forEach(([k,n,a,b])=>field(d,m,k,n,'range',a,b,1));
-  field(d,m,'from','Show at (s)','number',0,60,.1);field(d,m,'to','Hide at (s)','number',0,60,.1);field(d,m,'fade','Fade','checkbox');
-  el('button',{textContent:'Duplicate',onclick:()=>commit(()=>c.imgs.push({...m,x:m.x+8}))},d);el('button',{textContent:'Delete',onclick:()=>commit(()=>c.imgs.splice(i,1))},d)})}
-$('#add').onclick=()=>{const c=clips[sel],h=hooks[c.kind];const used=clips.flatMap(x=>x.texts.map(t=>t.text)),free=h.filter(x=>!used.includes(x));commit(()=>c.texts.push({text:free[0]||'Your text',x:50,rot:0,alpha:1,bg:'#000000',box:false,italic:false,glow:false,anim:'pop',color:'#ffffff',size:64,y:18,font:'Arial Black',from:0,to:+(c.end-c.start).toFixed(1)}))};
-$('#clear').onclick=()=>commit(()=>clips[sel].texts=[]);
-$('#img').onchange=e=>{const c=clips[sel];for(const f of e.target.files){const id='i'+nextId++,m=new Image();m.src=URL.createObjectURL(f);imgs[id]=m;
- commit(()=>c.imgs.push({id,x:50,y:65,w:50,rot:0,alpha:100,cl:0,cr:0,ct:0,cb:0,from:0,to:+(c.end-c.start).toFixed(1),fade:true}))}e.target.value=''};
-$('#mus').onchange=e=>{if(e.target.files[0])mus.src=URL.createObjectURL(e.target.files[0])};
-$('#nomus').onclick=()=>{mus.pause();mus.removeAttribute('src');$('#mus').value=''};
-function drawText(g,t,now){const age=now-t.from,p=Math.min(1,age/.3);g.save();g.translate(t.x*10.8+(t.anim=='slide'?(p-1)*400:0),t.y*19.2);g.rotate(t.rot*Math.PI/180);
- if(t.anim=='pop'){const k=.6+.4*p;g.scale(k,k)}g.globalAlpha=t.alpha*(t.anim=='fade'?p:1);
- g.font=`${t.italic?'italic ':''}bold ${t.size}px "${t.font}"`;g.textAlign='center';g.lineJoin='round';g.lineWidth=t.size/7;g.strokeStyle='#000';
- const lines=[''];for(const w of t.text.split(' ')){const n=lines.length-1,q=(lines[n]+' '+w).trim();g.measureText(q).width>960&&lines[n]?lines.push(w):lines[n]=q}
- lines.forEach((l,i)=>{const y=i*t.size*1.2,w=g.measureText(l).width;if(t.box){g.fillStyle=t.bg;g.fillRect(-w/2-20,y-t.size,w+40,t.size*1.3)}else g.strokeText(l,0,y);
-  g.shadowColor=t.color;g.shadowBlur=t.glow?30:0;g.fillStyle=t.color;g.fillText(l,0,y);g.shadowBlur=0});g.restore()}
-(function draw(){requestAnimationFrame(draw);const c=clips[sel];if(!c||!vid.videoWidth)return;
- if(!vid.paused&&!recording&&(vid.currentTime>=c.end||vid.currentTime<c.start-.5))vid.currentTime=c.start;
- const now=vid.currentTime-c.start,since=vid.currentTime-c.i,len=c.end-c.start;
- const punch=c.punch&&since>=0&&since<1.5?.18*(1-since/1.5):0,j=c.shake&&since>=0&&since<.6?30:0;
- const fit=(k)=>{const sc=k(1080/vid.videoWidth,1920/vid.videoHeight)*(c.zoom+punch),w=vid.videoWidth*sc,h=vid.videoHeight*sc;
-  ctx.drawImage(vid,(1080-w)*c.x/100+(Math.random()-.5)*j,(1920-h)/2+(Math.random()-.5)*j,w,h)};
- ctx.fillStyle='#000';ctx.fillRect(0,0,1080,1920);const tone=`brightness(${1+c.bright}) contrast(${c.contrast}) saturate(${c.sat})`;
- if(c.blur){ctx.filter=tone+' blur(40px)';fit(Math.max);ctx.filter=tone;fit(Math.min)}else{ctx.filter=tone;fit(Math.max)}ctx.filter='none';
- for(const m of c.imgs){const im=imgs[m.id];if(now<m.from||now>m.to||!im.naturalWidth)continue;
-  const sx=im.naturalWidth*m.cl/100,sy=im.naturalHeight*m.ct/100,sw=im.naturalWidth*(1-(m.cl+m.cr)/100),sh=im.naturalHeight*(1-(m.ct+m.cb)/100),w=m.w*10.8,h=w*sh/sw;
-  ctx.save();ctx.translate(m.x*10.8,m.y*19.2);ctx.rotate(m.rot*Math.PI/180);ctx.globalAlpha=m.alpha/100*(m.fade?Math.max(0,Math.min(1,(now-m.from)/.3,(m.to-now)/.3)):1);
-  ctx.drawImage(im,sx,sy,sw,sh,-w/2,-h/2,w,h);ctx.restore()}
- if($('#withText').checked)c.texts.forEach(t=>now>=t.from&&now<=t.to&&drawText(ctx,t,now));
- const level=c.fade?Math.max(0,Math.min(1,now/.4,(len-now)/.4)):1;ctx.fillStyle=`rgba(0,0,0,${1-level})`;ctx.fillRect(0,0,1080,1920);
- if(gain){gain.gain.value=c.volume*level;mgain.gain.value=c.music*level}else vid.volume=Math.min(1,c.volume);
- if(mus.src){if(vid.paused)mus.pause();else if(mus.paused&&ac){mus.currentTime=Math.max(0,now);mus.play().catch(()=>{})}}})();
-let recording=false;
-function audio(){if(!ac){ac=new AudioContext();gain=ac.createGain();dest=ac.createMediaStreamDestination();ac.createMediaElementSource(vid).connect(gain);gain.connect(dest);gain.connect(ac.destination);mgain=ac.createGain();ac.createMediaElementSource(mus).connect(mgain);mgain.connect(dest);mgain.connect(ac.destination);vid.volume=1}return ac.resume()}
-$('#play').onclick=async()=>{await audio();vid.paused?vid.play():vid.pause()};
-async function record(i){sel=i;render();const c=clips[i];if(vid.readyState<2)await once(vid,'loadeddata');vid.pause();mus.pause();
- const ready=once(vid,'seeked');vid.currentTime=c.start;await ready;
- const type=['video/mp4;codecs=avc1.64002A,mp4a.40.2','video/mp4;codecs=avc1,mp4a.40.2','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
- const stream=$('#cv').captureStream(+$('#fps').value);dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
- const rec=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:10e6}),parts=[];rec.ondataavailable=x=>parts.push(x.data);const done=new Promise(r=>rec.onstop=r);
- await vid.play();rec.start(500);
- await new Promise(r=>{const t=setInterval(()=>{$('#status').textContent=`Recording clip ${i+1}: ${Math.max(0,Math.min(100,Math.round((vid.currentTime-c.start)/(c.end-c.start)*100)))}%. Keep this tab open.`;
-  if(cancelled||vid.ended||vid.currentTime>=c.end-.05){clearInterval(t);r()}},100)});
- rec.stop();vid.pause();mus.pause();await done;if(cancelled)return;
- const url=URL.createObjectURL(new Blob(parts,{type})),check=document.createElement('video');check.src=url;await once(check,'loadedmetadata');
- el('a',{href:url,download:`clip-${i+1}.${type.includes('mp4')?'mp4':'webm'}`},document.body).click();
- if(!type.includes('mp4'))alert('This browser can only save WebM. Use current Chrome for MP4.')}
-async function run(list){const lock=on=>document.querySelectorAll('button,input,select').forEach(x=>x.disabled=on&&x.id!='stopx');
- try{await audio();cancelled=false;recording=true;$('#stopx').hidden=false;
-  for(const i of list){lock(true);await record(i);if(cancelled)break}
-  $('#status').textContent=cancelled?'Export cancelled.':'Export finished.'}
- catch(x){alert('Export failed: '+x.message)}recording=false;lock(false);$('#stopx').hidden=true}
-$('#export').onclick=()=>run([sel]);$('#all').onclick=()=>run(clips.map((_,i)=>i));$('#stopx').onclick=()=>cancelled=true;
-</script>
+$('#file').onchange=async e=>{
+  if(busy||!e.target.files[0])return;
+  file=e.target.files[0];key='cg:'+file.name+':'+file.size;cur=null;clips=[];$('#ed').hidden=true;
+  try{
+    const i=open(file),vt=await i.getPrimaryVideoTrack(),at=await i.getPrimaryAudioTrack();
+    if(!vt||!(await vt.canDecode()))throw Error('This browser cannot decode the video codec.');
+    dur=await i.computeDuration();
+    $('#info').textContent=`${Math.round(dur)} s, ${vt.displayWidth}×${vt.displayHeight}, ${at?'has audio':'no audio'}, ${(file.size/1e6).toFixed(0)} MB`;
+    URL.revokeObjectURL(v.src);v.src=URL.createObjectURL(file);
+    try{clips=JSON.parse(localStorage.getItem(key))||[]}catch{}
+    $('#find').disabled=false;list();if(clips[0])select(clips[0]);say(clips.length?'Saved clips restored.':'Ready.',0);
+  }catch(x){$('#find').disabled=true;say('Cannot open file: '+x.message)}
+};
+v.onerror=()=>say('Preview cannot play this format. Convert it to MP4 (H.264) to edit it.');
+$('#stop').onclick=()=>cancelled=true;
+
+const norm=a=>{const s=[...a].sort((x,y)=>x-y),lo=s[s.length>>1],hi=s[Math.floor(s.length*.98)];return a.map(x=>Math.min(1,Math.max(0,(x-lo)/(hi-lo||1))))};
+$('#find').onclick=async()=>{
+  if(busy)return;busy=true;cancelled=false;
+  try{
+    const i=open(file),at=await i.getPrimaryAudioTrack(),vt=await i.getPrimaryVideoTrack(),n=Math.ceil(dur);
+    const sq=new Float64Array(n),num=new Float64Array(n),mot=new Array(n).fill(0),cut=[];
+    if(at&&await at.canDecode())for await(const {buffer,timestamp} of new AudioBufferSink(at).buffers()){
+      if(cancelled)throw Error('Cancelled.');
+      const d=buffer.getChannelData(0);
+      for(let j=0;j<d.length;j+=16){const t=Math.floor(timestamp+j/buffer.sampleRate);if(t>=0&&t<n){sq[t]+=d[j]*d[j];num[t]++}}
+      say('Listening to audio…',timestamp/dur/2);
+    }
+    const sink=new CanvasSink(vt,{width:64,height:36,fit:'fill'});let prev,t=0;
+    for await(const f of sink.canvasesAtTimestamps(Array.from({length:n},(_,k)=>k+.5))){
+      if(cancelled)throw Error('Cancelled.');
+      if(f){const d=f.canvas.getContext('2d').getImageData(0,0,64,36).data;if(prev){let s=0;for(let j=0;j<d.length;j+=4)s+=Math.abs(d[j]-prev[j])+Math.abs(d[j+1]-prev[j+1]);mot[t]=s/4608}prev=d}
+      say('Watching for motion…',.5+t/n/2);t++;
+    }
+    const rms=Array.from(sq,(s,k)=>Math.sqrt(s/(num[k]||1))),A=norm(rms),M=norm(mot),w=+$('#mix').value;
+    const events=A.map((a,k)=>{
+      const before=A.slice(Math.max(0,k-4),k),calm=before.length?before.reduce((x,y)=>x+y)/before.length:a;
+      const jump=Math.max(0,a-calm),m=Math.max(M[k],M[k+1]||0),after=Math.max(A[k+1]||0,A[k+2]||0);
+      let s=w*(.4*a+.6*jump)+(1-w)*m;
+      if(a>.5&&m<.2)s*=.6;            // loud alone is not enough
+      if(jump>.3&&after>.3)s+=.15;     // sustained reaction
+      const type=jump>.35&&calm<.25?'Quiet, then sudden reaction':m>.6&&a>.4?'Fast action with loud audio':m>.6?'Big visual change':'Audio reaction';
+      return{k,s:Math.min(100,Math.round(s*100)),type};
+    }).sort((a,b)=>b.s-a.s);
+    const [min,max]=$('#len').value.split(',').map(Number),floor=60-40*$('#sens').value;
+    clips=[];
+    for(const e of events){
+      if(clips.length>=+$('#count').value||e.s<floor)break;
+      let start=Math.max(0,e.k-Math.round(min*.55)),end=Math.min(dur,start+min);
+      while(end<Math.min(dur,start+max)&&A[Math.floor(end)]>.2)end++;   // let the reaction finish
+      end=Math.min(dur,end);start=Math.max(0,Math.min(start,end-min));
+      if(clips.some(c=>start<c.end+2&&end>c.start-2))continue;
+      const th=await new CanvasSink(vt,{width:160,height:90,fit:'cover'}).getCanvas(e.k+.5);
+      let thumb='';if(th){const c=document.createElement('canvas');c.width=160;c.height=90;c.getContext('2d').drawImage(th.canvas,0,0);thumb=c.toDataURL('image/jpeg',.6)}
+      clips.push({start,end,score:e.s,type:e.type,thumb,fit:'fill',zoom:1,x:0,texts:[]});
+    }
+    undo=[];redo=[];save();list();cur=null;$('#ed').hidden=true;if(clips[0])select(clips[0]);
+    say(clips.length?`${clips.length} clips found.`:'No clips passed the threshold. Raise sensitivity.',1);
+  }catch(x){say(x.message)}
+  busy=false;
+};
+
+const fmt=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
+function list(){
+  $('#list').replaceChildren(...clips.map(c=>{const d=document.createElement('div');d.className='clip'+(c===cur?' on':'');d.tabIndex=0;
+    d.innerHTML=`<img alt=""><div>Score ${+c.score}<br><small></small></div>`;d.querySelector('img').src=c.thumb;
+    d.querySelector('small').textContent=`${fmt(c.start)}–${fmt(c.end)} (${Math.round(c.end-c.start)} s) ${c.type}`;
+    d.onclick=()=>select(c);d.onkeydown=e=>e.key==='Enter'&&select(c);return d}));
+}
+function select(c){document.body.classList.add('editing');cur=c;ti=0;undo=[];redo=[];v.pause();v.currentTime=c.start;$('#ed').hidden=false;$('#done').textContent='';ideas();fill();list()}
+function fill(){
+  $('#why').textContent=cur.type;
+  document.querySelectorAll('[data-k]').forEach(e=>e.value=cur[e.dataset.k]);
+  $('#layer').replaceChildren(...cur.texts.map((t,n)=>new Option(`${n+1}: ${t.s.slice(0,24)}`,n)));
+  ti=Math.max(0,Math.min(ti,cur.texts.length-1));$('#layer').value=ti;
+  document.querySelectorAll('[data-t]').forEach(e=>{e.disabled=!cur.texts[ti];e.value=cur.texts[ti]?.[e.dataset.t]??''});
+}
+const snap=()=>{undo.push(JSON.stringify(cur));redo=[]};
+function step(a,b){if(!cur||!a.length)return;b.push(JSON.stringify(cur));Object.assign(cur,JSON.parse(a.pop()));fill();list();save()}
+$('#undo').onclick=()=>step(undo,redo);$('#redo').onclick=()=>step(redo,undo);
+onkeydown=e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?step(redo,undo):step(undo,redo)}};
+
+let editing=false;
+document.querySelectorAll('[data-k],[data-t]').forEach(el=>{
+  el.oninput=()=>{const t=el.dataset.k?cur:cur.texts[ti],k=el.dataset.k||el.dataset.t;if(!t)return;
+    if(!editing){snap();editing=true}
+    t[k]=['range','number'].includes(el.type)?+el.value:el.value};
+  el.onchange=()=>{editing=false;cur.start=Math.max(0,Math.min(cur.start,dur-1));cur.end=Math.min(dur,Math.max(cur.end,cur.start+1));fill();list();save()};
+});
+$('#layer').onchange=e=>{ti=+e.target.value;fill()};
+function addText(s){snap();cur.texts.push({s,font:'Impact',size:80,color:'#ffffff',line:10,px:540,py:350});ti=cur.texts.length-1;fill();save()}
+$('#add').onclick=()=>addText('Your text');
+$('#del').onclick=()=>{if(!cur.texts[ti])return;snap();cur.texts.splice(ti,1);fill();save()};
+
+function wrap(g,s){const out=[];for(const p of s.split('\n')){let l='';for(const word of p.split(' ')){const n=l?l+' '+word:word;if(l&&g.measureText(n).width>960){out.push(l);l=word}else l=n}out.push(l)}return out}
+function draw(g,paint,sw,sh,c){
+  g.fillStyle='#000';g.fillRect(0,0,1080,1920);
+  const put=(scale,x)=>{const w=sw*scale,h=sh*scale;paint((1080-w)/2-x*Math.max(0,w-1080)/2,(1920-h)/2,w,h)};
+  if(c.fit==='blur'){g.filter='blur(30px) brightness(.6)';put(Math.max(1080/sw,1920/sh)*1.05,0);g.filter='none';put(1080/sw*c.zoom,c.x)}
+  else put(Math.max(1080/sw,1920/sh)*c.zoom,c.x);
+  for(const t of c.texts){g.font=`bold ${t.size}px "${t.font}"`;g.textAlign='center';g.lineJoin='round';g.lineWidth=t.line;g.strokeStyle='#000';g.fillStyle=t.color;
+    wrap(g,t.s).forEach((l,n)=>{const y=t.py+n*t.size*1.15;if(t.line)g.strokeText(l,t.px,y);g.fillText(l,t.px,y)})}
+}
+(function loop(){
+  if(cur&&v.readyState>1&&!v.seeking){
+    if(!v.paused&&v.currentTime>=cur.end){v.pause();v.currentTime=cur.start}
+    draw(ctx,(...r)=>ctx.drawImage(v,...r),v.videoWidth,v.videoHeight,cur);
+    $('#time').textContent=` ${(v.currentTime-cur.start).toFixed(1)} / ${(cur.end-cur.start).toFixed(1)} s`;
+  }
+  requestAnimationFrame(loop);
+})();
+$('#play').onclick=()=>{if(!cur)return;if(v.paused){if(v.currentTime<cur.start||v.currentTime>=cur.end)v.currentTime=cur.start;v.play()}else v.pause()};
+let drag=false;
+const move=e=>{const r=view.getBoundingClientRect(),t=cur.texts[ti];t.px=Math.round((e.clientX-r.left)/r.width*1080);t.py=Math.round((e.clientY-r.top)/r.height*1920)};
+view.onpointerdown=e=>{if(!cur?.texts[ti])return;snap();drag=true;view.setPointerCapture(e.pointerId);move(e)};
+view.onpointermove=e=>drag&&move(e);view.onpointerup=view.onpointercancel=()=>{if(drag)save();drag=false};
+
+const POV={quiet:['POV: it was way too quiet','POV: you said "we’re safe" too early','POV: you relaxed for one second','POV: the silence was a warning','POV: you should’ve turned around','POV: your headphones betray you','POV: you thought it was over'],
+ action:['POV: the plan is now just run','POV: your friend said "trust me"','POV: everything happens at once','POV: nobody is staying calm','POV: you’re the slowest one here','POV: teamwork has left the server','POV: the chase picked you'],
+ other:['POV: you weren’t ready for that','POV: your friend did something again','POV: the game had other ideas','POV: you need to explain what happened','POV: that reaction says it all','POV: one click changed everything','POV: you hear your friend yell']};
+const seen=new Set();
+function ideas(){
+  const all=POV[cur.type.startsWith('Quiet')?'quiet':cur.type.startsWith('Fast')?'action':'other'];
+  let pool=all.filter(p=>!seen.has(p));if(pool.length<5){all.forEach(p=>seen.delete(p));pool=all}
+  const five=pool.sort(()=>Math.random()-.5).slice(0,5);five.forEach(p=>seen.add(p));
+  $('#pov').replaceChildren(...five.map(p=>new Option(p)));
+}
+$('#more').onclick=ideas;$('#use').onclick=()=>addText($('#pov').value);
+$('#copy').onclick=()=>navigator.clipboard.writeText($('#pov').value).then(()=>say('Copied.'),()=>say('Copy was blocked by the browser.'));
+
+async function exportClip(c,n){
+  const canvas=new OffscreenCanvas(1080,1920),g=canvas.getContext('2d'),input=open(file);
+  const output=new Output({format:new Mp4OutputFormat({fastStart:'in-memory'}),target:new BufferTarget()});
+  const job=await Conversion.init({input,output,trim:{start:c.start,end:c.end},
+    video:{codec:'avc',bitrate:QUALITY_HIGH,frameRate:30,forceTranscode:true,processedWidth:1080,processedHeight:1920,
+      process:s=>{draw(g,(...r)=>s.draw(g,...r),s.displayWidth,s.displayHeight,c);return canvas}},
+    audio:{codec:'aac',bitrate:192000,forceTranscode:true}});
+  if(!job.isValid||job.discardedTracks.some(d=>d.track.type!=='subtitle'&&d.reason!=='discarded_by_user'))
+    throw Error('This browser cannot encode H.264/AAC for this file. Use current Chrome or Edge on Windows.');
+  job.onProgress=p=>say(`Exporting clip ${n}…`,p);
+  await job.execute();
+  const blob=new Blob([output.target.buffer],{type:'video/mp4'}),check=open(blob);
+  const vt=await check.getPrimaryVideoTrack(),len=await check.computeDuration();
+  if(vt?.codec!=='avc'||Math.abs(len-(c.end-c.start))>.5)throw Error('The exported file failed verification.');
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`clip-${n}.mp4`;a.textContent=`Download clip-${n}.mp4 again (${(blob.size/1e6).toFixed(1)} MB)`;
+  $('#done').append(a,document.createElement('br'));a.click();
+}
+async function run(items){
+  if(busy||!items.length)return;busy=true;cancelled=false;v.pause();
+  try{for(const c of items){if(cancelled)break;await exportClip(c,clips.indexOf(c)+1)}say(cancelled?'Stopped after the current clip.':'Export verified and downloaded.',1)}
+  catch(x){say('Export failed: '+x.message+' Press export to retry.')}
+  busy=false;
+}
+$('#export').onclick=()=>run([cur]);$('#all').onclick=()=>run([...clips]);
+</script></body></html>
